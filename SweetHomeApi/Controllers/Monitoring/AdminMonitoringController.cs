@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Persistance;
+using Persistance.Monitoring;
 using SweetHomeApi.Infrastructure.Monitoring;
 
 namespace SweetHomeApi.Controllers.Monitoring;
@@ -23,34 +24,29 @@ public sealed class AdminMonitoringController(SweetHomeDbContext db, UserManager
 
         var now = DateTime.UtcNow;
         var today = MonitoringCalendar.Day(now);
-        var firstDay = today.AddDays(-29);
-        var month = db.DailySectionActivities.Where(activity => activity.Day >= firstDay && activity.Day <= today);
+        var month = db.DailySectionActivities.Last30Days(today);
+        var sectionVisits = await month.ByUserAndSection(db.Users).ToListAsync(cancellationToken);
+        var activeMonth = sectionVisits.GroupBy(entry => entry.User).Select(group => new
+        {
+            group.Key.Id, group.Key.Name, group.Key.ActiveDays, group.Key.LastSeenAt,
+            Visits = group.Sum(entry => entry.Visits),
+            Sections = group.Select(entry => new { entry.Section, entry.Visits })
+        }).ToList();
+        var activeToday = activeMonth
+            .Where(user => MonitoringCalendar.Day(user.LastSeenAt) == today)
+            .Select(user => new { user.Id, user.Name, user.LastSeenAt })
+            .ToList();
 
-        var activeToday = await (
-            from activity in month
-            where activity.Day == today
-            join user in db.Users on activity.UserId equals user.Id
-            group activity by new { user.Id, user.UserName } into userActivity
-            orderby userActivity.Max(activity => activity.LastSeenAt) descending, userActivity.Key.Id
-            select new
-            {
-                userActivity.Key.Id,
-                Name = userActivity.Key.UserName,
-                LastSeenAt = userActivity.Max(activity => activity.LastSeenAt)
-            }).ToListAsync(cancellationToken);
-
-        var mau = await month.Select(activity => activity.UserId).Distinct().CountAsync(cancellationToken);
-        var sections = await month.GroupBy(activity => activity.Section)
+        var sections = sectionVisits.GroupBy(entry => entry.Section)
             .Select(section => new
             {
                 Section = section.Key,
-                Users = section.Select(activity => activity.UserId).Distinct().Count(),
-                Visits = section.Sum(activity => activity.Visits)
+                Users = section.Count(),
+                Visits = section.Sum(entry => entry.Visits)
             })
             .OrderByDescending(section => section.Users)
             .ThenByDescending(section => section.Visits)
-            .ThenBy(section => section.Section)
-            .ToListAsync(cancellationToken);
+            .ThenBy(section => section.Section);
 
         var errors = await db.ApiFailures.AsNoTracking()
             .OrderByDescending(failure => failure.OccurredAt)
@@ -58,6 +54,10 @@ public sealed class AdminMonitoringController(SweetHomeDbContext db, UserManager
             .Take(50)
             .ToListAsync(cancellationToken);
 
-        return Ok(new { day = today, updatedAt = now, dau = activeToday.Count, mau, sections, activeToday, errors });
+        return Ok(new
+        {
+            day = today, updatedAt = now, dau = activeToday.Count, mau = activeMonth.Count,
+            sections, activeToday, activeMonth, errors
+        });
     }
 }
