@@ -4,6 +4,7 @@ using Application.Modules.Coins;
 using Application.Modules.Finance;
 using Application.Modules.Health;
 using Application.Modules.Movies;
+using Application.Modules.Products;
 using Application.Modules.SmartHome;
 using Application.Modules.Wardrobe;
 using Application.Modules.Widgets;
@@ -65,6 +66,28 @@ public class SweetHomeDbContext(DbContextOptions<SweetHomeDbContext> options)
             entity.HasIndex(coin => new { coin.UserId, coin.CreatedAt });
             entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(coin => coin.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Product>(entity =>
+        {
+            entity.HasKey(item => new { item.UserId, item.Id });
+            entity.Property(item => item.Name).HasMaxLength(150);
+            entity.Property(item => item.Kind).HasMaxLength(7);
+            entity.Property(item => item.Notes).HasMaxLength(4000);
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<RecipeIngredient>(entity =>
+        {
+            entity.HasKey(row => new { row.UserId, row.RecipeId, row.ItemId });
+            entity.Property(row => row.Amount).HasMaxLength(80);
+            entity.HasOne<Product>().WithMany(item => item.Ingredients)
+                .HasForeignKey(row => new { row.UserId, row.RecipeId })
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Product>().WithMany()
+                .HasForeignKey(row => new { row.UserId, row.ItemId })
+                .OnDelete(DeleteBehavior.NoAction);
         });
 
         builder.Entity<MainWidget>(entity =>
@@ -352,6 +375,8 @@ public class SweetHomeDbContext(DbContextOptions<SweetHomeDbContext> options)
     public DbSet<MainWidget> MainWidgets { get; set; }
     public DbSet<Book> Books { get; set; }
     public DbSet<Coin> Coins { get; set; }
+    public DbSet<Product> Products { get; set; }
+    public DbSet<RecipeIngredient> RecipeIngredients { get; set; }
     public DbSet<HealthEntry> HealthEntries { get; set; }
     public DbSet<Movie> Movies { get; set; }
     public DbSet<MovieShareSetting> MovieShareSettings { get; set; }

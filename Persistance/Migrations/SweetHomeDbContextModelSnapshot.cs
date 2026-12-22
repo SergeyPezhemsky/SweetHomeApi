@@ -494,6 +494,58 @@ namespace Persistance.Migrations
                     b.ToTable("MovieShareSettings");
                 });
 
+            modelBuilder.Entity("Application.Modules.Products.Product", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.HasKey("UserId", "Id");
+
+                    b.ToTable("Products");
+                });
+
+            modelBuilder.Entity("Application.Modules.Products.RecipeIngredient", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Amount")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId", "RecipeId", "ItemId");
+
+                    b.HasIndex("UserId", "ItemId");
+
+                    b.ToTable("RecipeIngredients");
+                });
+
             modelBuilder.Entity("Application.Modules.SmartHome.SmartHomeAutomation", b =>
                 {
                     b.Property<string>("Id")
@@ -1215,6 +1267,30 @@ namespace Persistance.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Application.Modules.Products.Product", b =>
+                {
+                    b.HasOne("Application.Modules.Auth.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Application.Modules.Products.RecipeIngredient", b =>
+                {
+                    b.HasOne("Application.Modules.Products.Product", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "ItemId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Application.Modules.Products.Product", null)
+                        .WithMany("Ingredients")
+                        .HasForeignKey("UserId", "RecipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Application.Modules.SmartHome.SmartHomeAutomation", b =>
                 {
                     b.HasOne("Application.Modules.Auth.ApplicationUser", "User")
@@ -1384,6 +1460,11 @@ namespace Persistance.Migrations
             modelBuilder.Entity("Application.Modules.Finance.FinanceReceipt", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Application.Modules.Products.Product", b =>
+                {
+                    b.Navigation("Ingredients");
                 });
 #pragma warning restore 612, 618
         }

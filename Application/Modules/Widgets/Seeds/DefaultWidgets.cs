@@ -63,18 +63,20 @@ public static class DefaultMainWidgets
                 UserId = userId
             },
             CreateWardrobeWidget(userId, 8),
-            CreateFinanceWidget(userId, 9)
+            CreateFinanceWidget(userId, 9),
+            CreateProductsWidget(userId, 10)
         };
     }
 
     public const string CoinsAlias = "coins";
     public const string WardrobeAlias = "wardrobe";
     public const string FinanceAlias = "finance";
+    public const string ProductsAlias = "products";
 
     /// <summary>
     /// Виджеты, которые появились после первых регистраций и должны быть добавлены существующим пользователям.
     /// </summary>
-    public static IReadOnlyList<string> BackfilledAliases { get; } = [WardrobeAlias, FinanceAlias, CoinsAlias];
+    public static IReadOnlyList<string> BackfilledAliases { get; } = [WardrobeAlias, FinanceAlias, CoinsAlias, ProductsAlias];
 
     public static MainWidget? CreateBackfilledWidget(string alias, string userId, int order)
     {
@@ -83,9 +85,22 @@ public static class DefaultMainWidgets
             WardrobeAlias => CreateWardrobeWidget(userId, order),
             FinanceAlias => CreateFinanceWidget(userId, order),
             CoinsAlias => CreateCoinsWidget(userId, order),
+            ProductsAlias => CreateProductsWidget(userId, order),
             _ => null
         };
     }
+
+    private static MainWidget CreateProductsWidget(string userId, int order) => new()
+    {
+        Id = Guid.NewGuid().ToString(),
+        Alias = ProductsAlias,
+        Order = order,
+        Name = "Продукты",
+        Icon = "restaurant_menu",
+        Size = 2,
+        Hide = false,
+        UserId = userId
+    };
 
     private static MainWidget CreateCoinsWidget(string userId, int order) => new()
     {
