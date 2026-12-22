@@ -43,6 +43,22 @@ public class FinanceRepository(SweetHomeDbContext context) : IFinanceRepository
         return receipts;
     }
 
+    public Task<List<FinanceReceipt>> GetSpendingAsync(string userId, DateOnly from, DateOnly toExclusive)
+    {
+        return context.FinanceReceipts.AsNoTracking()
+            .Where(x => x.UserId == userId && x.PurchasedOn >= from && x.PurchasedOn < toExclusive
+                        && x.Status == FinanceReceiptStatus.READY && x.Currency == FinanceDefaults.Currency)
+            .Select(x => new FinanceReceipt
+            {
+                PurchasedOn = x.PurchasedOn,
+                Category = x.Category,
+                Total = x.Total,
+                Tags = x.Tags,
+                Items = x.Items.Select(i => new FinanceReceiptItem { Category = i.Category, Amount = i.Amount }).ToList()
+            })
+            .ToListAsync();
+    }
+
     public async Task<FinanceReceipt?> GetReceiptAsync(string userId, string receiptId)
     {
         var receipt = await context.FinanceReceipts
@@ -76,6 +92,8 @@ public class FinanceRepository(SweetHomeDbContext context) : IFinanceRepository
             .Where(x => x.Id == receiptId && x.UserId == userId)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(x => x.PurchasedOn, update.PurchasedOn)
+                .SetProperty(x => x.PurchasedTime, update.PurchasedTime)
+                .SetProperty(x => x.Tags, update.Tags!)
                 .SetProperty(x => x.Store, update.Store)
                 .SetProperty(x => x.Total, update.Total)
                 .SetProperty(x => x.Currency, update.Currency)

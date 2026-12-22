@@ -28,6 +28,81 @@ public class FinanceServiceTests
         """;
 
     [Fact]
+    public async Task StatisticsCountEachReceiptOnceAndEachDistinctTagInItsMonth()
+    {
+        var repository = new FakeFinanceRepository();
+        var service = new FinanceService(repository, new FakeRecognitionQueue(enabled: true));
+        var first = Today.AddMonths(-11);
+        var expense = await service.CreateManualReceiptAsync(UserId, new()
+        {
+            PurchasedOn = first, PurchasedTime = new(8, 15), Total = 100.10m,
+            Category = FinanceCategory.MARKETPLACES, Tags = [" #Дача ", "дача", "кухня"], Note = "Кран"
+        });
+        var stored = Assert.Single(await service.GetReceiptsAsync(UserId, FinanceMonth.FromDate(first), null)).Receipt;
+        Assert.Equal(new TimeOnly(8, 15), stored.PurchasedTime);
+        Assert.Equal("Кран", stored.Note);
+        Assert.Equal(["Дача", "кухня"], stored.Tags);
+        await service.CreateManualReceiptAsync(UserId, new()
+        {
+            PurchasedOn = Today, Total = 20, Category = FinanceCategory.REPAIR, Tags = ["ДАЧА"]
+        });
+        var photo = await service.UploadReceiptAsync(UserId, [1], "image/jpeg", Today);
+        await service.UpdateReceiptAsync(UserId, photo.Id, new()
+        {
+            PurchasedOn = Today, Total = 9,
+            Items = [
+                new() { Name = "Краска", Amount = 6, Category = FinanceCategory.REPAIR },
+                new() { Name = "Ваза", Amount = 4, Category = FinanceCategory.HOME }
+            ]
+        });
+        await service.CreateManualReceiptAsync(UserId, new() { PurchasedOn = first.AddMonths(-1), Total = 50 });
+        await service.CreateManualReceiptAsync(UserId, new() { PurchasedOn = Today.AddMonths(1), Total = 50 });
+        await service.CreateManualReceiptAsync(UserId, new() { PurchasedOn = Today, Currency = "USD", Total = 50 });
+        await service.CreateManualReceiptAsync("other", new() { PurchasedOn = Today, Total = 50, Tags = ["Чужой"] });
+        foreach (var status in new[] { FinanceReceiptStatus.PENDING, FinanceReceiptStatus.FAILED })
+        {
+            var pending = await service.UploadReceiptAsync(UserId, [1], "image/jpeg", Today);
+            repository.Receipts[pending.Id].Status = status;
+            repository.Receipts[pending.Id].Total = 50;
+        }
+
+        var stats = await service.GetStatisticsAsync(UserId, FinanceMonth.FromDate(Today));
+        Assert.Equal(12, stats.Months.Length);
+        Assert.Equal("2025-12", stats.Months[0]);
+        Assert.Equal("2026-11", stats.Months[^1]);
+        Assert.Equal(129.10m, stats.Overall.Total);
+        Assert.Equal(100.10m, stats.Overall.Amounts[0]);
+        Assert.Equal(0m, stats.Overall.Amounts[1]);
+        Assert.Equal(29m, stats.Overall.Amounts[^1]);
+        Assert.Equal(2, stats.Tags.Count);
+        Assert.Equal(120.10m, stats.Tags["дача"].Total);
+        Assert.Equal(100.10m, stats.Tags["кухня"].Total);
+        Assert.Equal(9m, stats.Untagged.Total);
+        Assert.Equal(25.40m, stats.Categories[FinanceCategory.REPAIR].Total);
+        Assert.Equal(100.10m, stats.Categories[FinanceCategory.MARKETPLACES].Total);
+        Assert.Equal(stats.Overall.Total, stats.Categories.Values.Sum(x => x.Total));
+
+        var edited = await service.UpdateReceiptAsync(UserId, expense.Id, new()
+        {
+            PurchasedOn = Today, Total = 10, Tags = [], Category = FinanceCategory.REPAIR
+        });
+        Assert.Null(edited!.PurchasedTime);
+        Assert.Empty(edited.Tags);
+        var updated = await service.GetStatisticsAsync(UserId, FinanceMonth.FromDate(Today));
+        Assert.Equal(19m, updated.Untagged.Total);
+        Assert.Equal(20m, Assert.Single(updated.Tags).Value.Total);
+    }
+
+    [Theory]
+    [InlineData("MARKETPLACES", FinanceCategory.MARKETPLACES)]
+    [InlineData("REPAIR", FinanceCategory.REPAIR)]
+    public void RecognitionSupportsNewCategories(string code, FinanceCategory expected)
+    {
+        Assert.Contains(code, ReceiptRecognitionPrompt.System);
+        Assert.Equal(expected, ReceiptRecognitionParser.ParseCategory(code));
+    }
+
+    [Fact]
     public async Task UploadQueuesRecognitionWhenEnabled()
     {
         var repository = new FakeFinanceRepository();

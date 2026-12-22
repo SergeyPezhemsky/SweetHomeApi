@@ -461,6 +461,8 @@ static void ApplyFinanceSchemaGuard(SweetHomeDbContext context)
         CREATE SEQUENCE IF NOT EXISTS "FinanceReceiptRevisionSeq" AS integer CYCLE;
 
         ALTER TABLE "FinanceReceipts"
-            ADD COLUMN IF NOT EXISTS "RecognitionModel" character varying(200) NULL;
+            ADD COLUMN IF NOT EXISTS "RecognitionModel" character varying(200) NULL,
+            ADD COLUMN IF NOT EXISTS "PurchasedTime" time without time zone NULL,
+            ADD COLUMN IF NOT EXISTS "Tags" text[] NOT NULL DEFAULT ARRAY[]::text[];
         """);
 }

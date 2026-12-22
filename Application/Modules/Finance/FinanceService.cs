@@ -67,6 +67,8 @@ public class FinanceService(
             Source = FinanceReceiptSource.MANUAL,
             Status = FinanceReceiptStatus.READY,
             PurchasedOn = input.PurchasedOn,
+            PurchasedTime = input.PurchasedTime,
+            Tags = NormalizeTags(input.Tags),
             UploadedOn = input.PurchasedOn,
             Store = NullIfEmpty(input.Store),
             Total = Math.Round(input.Total, 2, MidpointRounding.AwayFromZero),
@@ -90,6 +92,7 @@ public class FinanceService(
 
         foreach (var receipt in receipts
                      .OrderByDescending(x => x.PurchasedOn)
+                     .ThenByDescending(x => x.PurchasedTime)
                      .ThenByDescending(x => x.CreatedAt)
                      .ThenBy(x => x.Id))
         {
@@ -171,6 +174,7 @@ public class FinanceService(
             });
         }
 
+        update.Tags = update.Tags is null ? existing.Tags : NormalizeTags(update.Tags);
         update.Store = NullIfEmpty(update.Store);
         update.Note = NullIfEmpty(update.Note);
         update.Total = Math.Round(update.Total, 2, MidpointRounding.AwayFromZero);
@@ -216,6 +220,39 @@ public class FinanceService(
     public Task<FinanceReceiptImage?> GetImageAsync(string userId, string receiptId)
     {
         return repository.GetImageAsync(userId, receiptId);
+    }
+
+    public async Task<FinanceStatistics> GetStatisticsAsync(string userId, FinanceMonth month)
+    {
+        var dates = Enumerable.Range(-11, 12).Select(i => month.From.AddMonths(i))
+            .Where(date => date.Year >= 2000).ToArray();
+        var receipts = await repository.GetSpendingAsync(userId, dates[0], month.ToExclusive);
+        var result = new FinanceStatistics(
+            dates.Select(date => FinanceMonth.FromDate(date).ToString()).ToArray(),
+            new(new decimal[dates.Length]), [], new(StringComparer.OrdinalIgnoreCase), new(new decimal[dates.Length]));
+
+        foreach (var receipt in receipts)
+        {
+            var date = receipt.PurchasedOn;
+            var index = (date.Year - dates[0].Year) * 12 + date.Month - dates[0].Month;
+            result.Overall.Amounts[index] += receipt.Total;
+            foreach (var (category, amount) in FinanceAllocation.Allocate(receipt))
+                Add(result.Categories, category, index, amount);
+
+            // У тега учитывается вся сумма чека. В общем итоге такой чек учтён ровно один раз.
+            if (receipt.Tags.Length == 0)
+                result.Untagged.Amounts[index] += receipt.Total;
+            foreach (var tag in receipt.Tags)
+                Add(result.Tags, tag, index, receipt.Total);
+        }
+        return result;
+
+        void Add<TKey>(Dictionary<TKey, FinanceSeries> series, TKey key, int index, decimal amount) where TKey : notnull
+        {
+            if (!series.TryGetValue(key, out var values))
+                series[key] = values = new FinanceSeries(new decimal[dates.Length]);
+            values.Amounts[index] += amount;
+        }
     }
 
     public async Task<FinanceMonthSummary> GetSummaryAsync(string userId, FinanceMonth month)
@@ -403,6 +440,12 @@ public class FinanceService(
             Items = items
         }, null);
     }
+
+    private static string[] NormalizeTags(string[]? tags) => (tags ?? [])
+        .Select(tag => tag.Trim().TrimStart('#').Trim())
+        .Where(tag => tag.Length > 0)
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToArray();
 
     private static bool IsBaseCurrency(FinanceReceipt receipt)
     {

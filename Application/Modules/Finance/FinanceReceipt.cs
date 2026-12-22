@@ -11,6 +11,7 @@ public class FinanceReceipt
 
     /// <summary>Дата покупки (без времени и часового пояса — как напечатано на чеке).</summary>
     public DateOnly PurchasedOn { get; set; }
+    public TimeOnly? PurchasedTime { get; set; }
 
     /// <summary>
     /// Дата загрузки по часам пользователя: точка отсчёта для проверки распознанной даты.
@@ -29,6 +30,7 @@ public class FinanceReceipt
     public FinanceCategory Category { get; set; } = FinanceCategory.OTHER;
 
     public string? Note { get; set; }
+    public string[] Tags { get; set; } = [];
     public bool HasImage { get; set; }
 
     /// <summary>Номер версии чека: результат распознавания сохраняется, только если чек с тех пор не меняли.</summary>
@@ -89,6 +91,8 @@ public static class FinanceDefaults
     public const int MaxItems = 150;
     public const int MaxStoreLength = 120;
     public const int MaxNoteLength = 500;
+    public const int MaxTags = 20;
+    public const int MaxTagLength = 40;
     public const int MaxItemNameLength = 200;
     public const decimal MaxAmount = 10_000_000m;
     public const int MaxModelLength = 200;

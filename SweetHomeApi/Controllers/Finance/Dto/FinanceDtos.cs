@@ -34,6 +34,8 @@ public class FinanceReceiptDto
     public FinanceReceiptStatus Status { get; set; }
     public FinanceFailureReason? FailureReason { get; set; }
     public string PurchasedOn { get; set; } = string.Empty;
+    public string? PurchasedTime { get; set; }
+    public string[] Tags { get; set; } = [];
     public string? Store { get; set; }
     public decimal Total { get; set; }
     public string Currency { get; set; } = string.Empty;
@@ -89,6 +91,8 @@ public class FinanceSummaryDto
 
 public class CreateManualReceiptDto
 {
+    public string? PurchasedTime { get; set; }
+    public string[]? Tags { get; set; }
     public decimal? Total { get; set; }
     public string? Category { get; set; }
     public string? PurchasedOn { get; set; }
@@ -109,6 +113,8 @@ public class UpdateReceiptItemDto
 
 public class UpdateReceiptDto
 {
+    public string? PurchasedTime { get; set; }
+    public string[]? Tags { get; set; }
     public string? PurchasedOn { get; set; }
     public string? Store { get; set; }
     public decimal? Total { get; set; }

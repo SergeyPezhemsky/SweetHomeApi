@@ -16,6 +16,7 @@ public interface IFinanceService
     Task<FinanceOperationResult<FinanceReceipt>> RecognizeAgainAsync(string userId, string receiptId);
     Task<FinanceReceiptImage?> GetImageAsync(string userId, string receiptId);
     Task<FinanceMonthSummary> GetSummaryAsync(string userId, FinanceMonth month);
+    Task<FinanceStatistics> GetStatisticsAsync(string userId, FinanceMonth month);
 
     /// <summary>Разбирает ответ модели (с правилами пользователя), ничего не сохраняя: воркер решает, звать ли следующего провайдера.</summary>
     Task<(FinanceRecognitionBatch? Result, FinanceFailureReason? Failure)> EvaluateRecognitionAsync(

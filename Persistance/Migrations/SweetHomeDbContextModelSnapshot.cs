@@ -267,6 +267,9 @@ namespace Persistance.Migrations
                     b.Property<DateOnly>("PurchasedOn")
                         .HasColumnType("date");
 
+                    b.Property<TimeOnly?>("PurchasedTime")
+                        .HasColumnType("time without time zone");
+
                     b.Property<string>("RecognitionJson")
                         .HasColumnType("text");
 
@@ -288,6 +291,12 @@ namespace Persistance.Migrations
                     b.Property<string>("Store")
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
+
+                    b.PrimitiveCollection<string[]>("Tags")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasDefaultValueSql("ARRAY[]::text[]");
 
                     b.Property<decimal>("Total")
                         .HasPrecision(12, 2)

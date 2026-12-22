@@ -209,6 +209,7 @@ public class SweetHomeDbContext(DbContextOptions<SweetHomeDbContext> options)
             entity.HasKey(e => e.Id);
 
             entity.HasIndex(e => new { e.UserId, e.PurchasedOn });
+            entity.Property(e => e.Tags).HasColumnType("text[]").HasDefaultValueSql("ARRAY[]::text[]");
             entity.HasIndex(e => e.Status);
 
             entity.Property(e => e.Source).HasConversion<string>();

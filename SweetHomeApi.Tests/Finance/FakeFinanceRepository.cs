@@ -35,6 +35,12 @@ internal sealed class FakeFinanceRepository : IFinanceRepository
             .ToList());
     }
 
+    public async Task<List<FinanceReceipt>> GetSpendingAsync(string userId, DateOnly from, DateOnly toExclusive)
+    {
+        return (await GetReceiptsAsync(userId, from, toExclusive))
+            .Where(x => x.Status == FinanceReceiptStatus.READY && x.Currency == FinanceDefaults.Currency).ToList();
+    }
+
     public Task<FinanceReceipt?> GetReceiptAsync(string userId, string receiptId)
     {
         return Task.FromResult(Receipts.TryGetValue(receiptId, out var receipt) && receipt.UserId == userId ? Clone(receipt) : null);
@@ -54,6 +60,8 @@ internal sealed class FakeFinanceRepository : IFinanceRepository
             return Task.FromResult(false);
 
         receipt.PurchasedOn = update.PurchasedOn;
+        receipt.PurchasedTime = update.PurchasedTime;
+        receipt.Tags = update.Tags!;
         receipt.Store = update.Store;
         receipt.Total = update.Total;
         receipt.Currency = update.Currency;
@@ -188,6 +196,7 @@ internal sealed class FakeFinanceRepository : IFinanceRepository
             .GetMethod("MemberwiseClone", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
             .Invoke(receipt, null)!;
         copy.Items = receipt.Items.Select(CloneItem).ToList();
+        copy.Tags = [.. receipt.Tags];
         return copy;
     }
 

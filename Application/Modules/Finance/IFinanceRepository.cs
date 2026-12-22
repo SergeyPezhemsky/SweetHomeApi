@@ -11,6 +11,9 @@ public interface IFinanceRepository
     /// <summary>Чеки пользователя за период [from, toExclusive) с позициями, без фото.</summary>
     Task<List<FinanceReceipt>> GetReceiptsAsync(string userId, DateOnly from, DateOnly toExclusive);
 
+    /// <summary>Только поля готовых рублёвых чеков и суммы позиций для расчёта статистики.</summary>
+    Task<List<FinanceReceipt>> GetSpendingAsync(string userId, DateOnly from, DateOnly toExclusive);
+
     /// <summary>Чек с позициями (по порядку), без отслеживания.</summary>
     Task<FinanceReceipt?> GetReceiptAsync(string userId, string receiptId);
 

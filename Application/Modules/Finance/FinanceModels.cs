@@ -43,6 +43,19 @@ public class FinanceCategoryAmount
     public int ReceiptCount { get; set; }
 }
 
+/// <summary>Суммы в том же порядке, что и месяцы в FinanceStatistics.Months.</summary>
+public record FinanceSeries(decimal[] Amounts)
+{
+    public decimal Total => Amounts.Sum();
+}
+
+public record FinanceStatistics(
+    string[] Months,
+    FinanceSeries Overall,
+    Dictionary<FinanceCategory, FinanceSeries> Categories,
+    Dictionary<string, FinanceSeries> Tags,
+    FinanceSeries Untagged);
+
 public class FinanceMonthSummary
 {
     public FinanceMonth Month { get; set; }
@@ -62,6 +75,8 @@ public class FinanceMonthSummary
 public class FinanceReceiptUpdate
 {
     public DateOnly PurchasedOn { get; set; }
+    public TimeOnly? PurchasedTime { get; set; }
+    public string[]? Tags { get; set; }
     public string? Store { get; set; }
     public decimal Total { get; set; }
     public string Currency { get; set; } = FinanceDefaults.Currency;

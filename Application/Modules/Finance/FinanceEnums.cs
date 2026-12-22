@@ -18,7 +18,9 @@ public enum FinanceCategory
     TRAVEL,
     GIFTS,
     EDUCATION,
-    OTHER
+    OTHER,
+    MARKETPLACES,
+    REPAIR
 }
 
 public enum FinanceReceiptSource

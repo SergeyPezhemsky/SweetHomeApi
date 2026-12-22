@@ -44,6 +44,19 @@ public class FinanceController(
         });
     }
 
+    [HttpGet("statistics")]
+    public async Task<IActionResult> GetStatistics([FromQuery] string? month)
+    {
+        var userId = GetUserId();
+        if (userId is null)
+            return Unauthorized();
+
+        if (!FinanceMonth.TryParse(month, out var parsed))
+            return BadRequest(ValidationError([new ErrorDetailDto { Field = "month", Message = "Укажите месяц в формате ГГГГ-ММ" }]));
+
+        return Ok(await financeService.GetStatisticsAsync(userId, parsed));
+    }
+
     [HttpGet("summary")]
     public async Task<IActionResult> GetSummary([FromQuery] string? month)
     {
@@ -192,6 +205,8 @@ public class FinanceController(
         if (!string.IsNullOrWhiteSpace(dto.PurchasedOn) && !TryParseDate(dto.PurchasedOn, out purchasedOn))
             details.Add(new ErrorDetailDto { Field = "purchasedOn", Message = DateError });
 
+        var purchasedTime = ValidateTime(dto.PurchasedTime, details);
+        ValidateTags(dto.Tags, details);
         ValidateTotal(dto.Total, details);
         var category = ValidateCategory(dto.Category, "category", details);
         var currency = ValidateCurrency(dto.Currency, details);
@@ -204,6 +219,8 @@ public class FinanceController(
         var receipt = await financeService.CreateManualReceiptAsync(userId, new FinanceReceiptUpdate
         {
             PurchasedOn = purchasedOn,
+            PurchasedTime = purchasedTime,
+            Tags = dto.Tags,
             Store = dto.Store,
             Total = dto.Total!.Value,
             Currency = currency,
@@ -225,6 +242,8 @@ public class FinanceController(
         if (string.IsNullOrWhiteSpace(dto.PurchasedOn) || !TryParseDate(dto.PurchasedOn, out purchasedOn))
             details.Add(new ErrorDetailDto { Field = "purchasedOn", Message = DateError });
 
+        var purchasedTime = ValidateTime(dto.PurchasedTime, details);
+        ValidateTags(dto.Tags, details);
         ValidateTotal(dto.Total, details);
         var category = ValidateCategory(dto.Category, "category", details);
         var currency = ValidateCurrency(dto.Currency, details);
@@ -283,6 +302,8 @@ public class FinanceController(
         var receipt = await financeService.UpdateReceiptAsync(userId, receiptId, new FinanceReceiptUpdate
         {
             PurchasedOn = purchasedOn,
+            PurchasedTime = purchasedTime,
+            Tags = dto.Tags,
             Store = dto.Store,
             Total = dto.Total!.Value,
             Currency = currency,
@@ -353,6 +374,27 @@ public class FinanceController(
                && date <= TodayUtc().AddDays(1);
     }
 
+    private static TimeOnly? ValidateTime(string? value, List<ErrorDetailDto> details)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+        if (TimeOnly.TryParseExact(value, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+            return time;
+        details.Add(new ErrorDetailDto { Field = "purchasedTime", Message = "Укажите время в формате ЧЧ:ММ" });
+        return null;
+    }
+
+    private static void ValidateTags(string[]? tags, List<ErrorDetailDto> details)
+    {
+        if (tags is null)
+            return;
+        if (tags.Length > FinanceDefaults.MaxTags)
+            details.Add(new ErrorDetailDto { Field = "tags", Message = $"До {FinanceDefaults.MaxTags} тегов на чек" });
+        else if (tags.Any(tag => string.IsNullOrWhiteSpace(tag) || tag.Any(char.IsControl)
+                                 || tag.Contains(',') || tag.Trim().TrimStart('#').Trim().Length is 0 or > FinanceDefaults.MaxTagLength))
+            details.Add(new ErrorDetailDto { Field = "tags", Message = $"Тег должен содержать от 1 до {FinanceDefaults.MaxTagLength} символов без запятых" });
+    }
+
     private static void ValidateTotal(decimal? total, List<ErrorDetailDto> details)
     {
         if (total is null || total < 0.01m || total > FinanceDefaults.MaxAmount)
@@ -406,6 +448,8 @@ public class FinanceController(
             Status = receipt.Status,
             FailureReason = receipt.FailureReason,
             PurchasedOn = receipt.PurchasedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            PurchasedTime = receipt.PurchasedTime?.ToString("HH:mm", CultureInfo.InvariantCulture),
+            Tags = receipt.Tags,
             Store = receipt.Store,
             Total = receipt.Total,
             Currency = receipt.Currency,
