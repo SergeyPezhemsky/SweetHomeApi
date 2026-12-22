@@ -111,7 +111,7 @@ Payload создания/обновления автоматизации:
 ```json
 {
   "id": "event-id",
-  "type": "DEVICE_STATE_CHANGED",
+  "type": "COMMAND_ACCEPTED",
   "title": "Device state changed",
   "message": "Action 'turn_on' was sent to 'light.living_room'.",
   "entityId": "light.living_room",
@@ -137,11 +137,11 @@ Backend отправляет текстовое WebSocket-сообщение в 
 
 ```json
 {
-  "type": "DEVICE_STATE_CHANGED",
+  "type": "COMMAND_ACCEPTED",
   "occurredAt": "2026-06-11T09:00:00Z",
   "payload": {
     "id": "event-id",
-    "type": "DEVICE_STATE_CHANGED",
+    "type": "COMMAND_ACCEPTED",
     "title": "Device state changed",
     "message": "Action 'turn_on' was sent to 'light.living_room'.",
     "entityId": "light.living_room",
@@ -158,7 +158,9 @@ Backend отправляет текстовое WebSocket-сообщение в 
 
 Известные типы событий:
 
-- `DEVICE_STATE_CHANGED` - успешно выполнено действие устройства через `POST /api/SmartHome/actions` или `POST /api/SmartHome/widgets/{entityId}/command`.
+- `COMMAND_ACCEPTED` — команда принята Home Assistant.
+- `DEVICE_STATE_CHANGED` и `SENSOR_VALUE_CHANGED` — изменение от HA, payload содержит entityId и widget (null при удалении).
+- `HA_CONNECTION` — состояние подписки на HA, payload содержит connected.
 - `NEW_EVENT` - выполнен сценарий или обновлена автоматизация.
 - `ROOM_UPDATED` - сохранен layout через `PUT /api/SmartHome/layout`.
 

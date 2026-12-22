@@ -78,7 +78,7 @@ public class HomeAssistantClientTests
             Content = new StringContent("""[{"entity_id":"sensor.test"},{"entity_id":"camera.test"}]""")
         });
         using var http = new HttpClient(handler);
-        var service = new HomeAssistantService(Client(http));
+        var service = new HomeAssistantService(Client(http), new HomeAccess(Options.Create(new HomeAssistantOptions())));
         Assert.Empty(await service.GetUnknownWidgetEntityIdsAsync([], default));
         var unknown = await service.GetUnknownWidgetEntityIdsAsync(
             ["sensor.test", "camera.test", "switch.missing", "switch.missing"], default);

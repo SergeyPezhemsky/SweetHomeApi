@@ -156,7 +156,7 @@ public class HomeAssistantClient : IHomeAssistantClient
         return request;
     }
 
-    private static HomeAssistantEntityState MapToEntityState(HomeAssistantStateResponse state)
+    internal static HomeAssistantEntityState MapToEntityState(HomeAssistantStateResponse state)
     {
         return new HomeAssistantEntityState
         {
@@ -181,7 +181,7 @@ public class HomeAssistantClient : IHomeAssistantClient
         }
     }
 
-    private static Uri CreateBaseUri(string baseUrl)
+    internal static Uri CreateBaseUri(string baseUrl)
     {
         var normalizedBaseUrl = baseUrl.Contains("://", StringComparison.Ordinal)
             ? baseUrl
@@ -197,7 +197,7 @@ public class HomeAssistantClient : IHomeAssistantClient
         return uri;
     }
 
-    private sealed class HomeAssistantStateResponse
+    internal sealed class HomeAssistantStateResponse
     {
         [JsonPropertyName("entity_id")]
         public string? EntityId { get; set; }

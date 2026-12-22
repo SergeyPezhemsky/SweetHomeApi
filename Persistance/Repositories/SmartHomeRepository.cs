@@ -28,6 +28,7 @@ public class SmartHomeRepository(SweetHomeDbContext context) : ISmartHomeReposit
 
     public async Task ReplaceLayoutAsync(SmartHomeLayout layout, string userId, CancellationToken cancellationToken)
     {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await context.Set<SmartHomeWidget>()
             .Where(widget => widget.UserId == userId)
             .ExecuteDeleteAsync(cancellationToken);
@@ -47,6 +48,7 @@ public class SmartHomeRepository(SweetHomeDbContext context) : ISmartHomeReposit
         }
 
         await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<SmartHomeScenario>> GetScenariosAsync(

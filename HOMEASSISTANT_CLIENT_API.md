@@ -1,5 +1,24 @@
 # Home Assistant Client API
 
+## Доступ к устройствам
+
+По умолчанию сохраняется общий каталог для авторизованных пользователей. Чтобы ограничить доступ, задайте в конфигурации API раздел `HomeAssistant` и перезапустите API.
+
+```json
+{
+  "HomeAssistant": {
+    "RestrictEntities": true,
+    "UserEntities": {
+      "user-id-from-AspNetUsers": ["light.kitchen", "sensor.temperature"]
+    }
+  }
+}
+```
+
+При `RestrictEntities=true` или непустом `UserEntities` разрешены только перечисленные пары ID пользователя и точного entityId. Для остальных каталог пуст. Правило распространяется на живые состояния, сохранение виджетов, команды и действия сценариев и автоматизаций. Запрещённая цель возвращает 403. Сохранённые ранее персональные настройки и записи журнала сохраняются. Разрешение на скрипт или сцену включает все выполняемые ими действия.
+
+Действия проверяются при сохранении и повторно перед выполнением всей последовательности. Пустые списки и неподдерживаемые команды возвращают 400. Команда `light.color` принимает строку `#RRGGBB`. Старые имена `turn_on` и `turn_off` поддерживаются как синонимы `turnOn` и `turnOff`.
+
 Документ описывает API для клиентского экрана умного дома: каталог сущностей Home Assistant, сохранение комнат, сохранение пользовательских виджетов и явный контракт для выбора UI-контролов.
 
 ## Общие правила
@@ -80,7 +99,7 @@ API ждёт до 8 секунд на попытку чтения. При тай
     ],
     "attributes": {
       "friendly_name": "Living Room Main",
-      "supported_color_modes": ["brightness", "color_temp"]
+      "supported_color_modes": ["rgb", "color_temp"]
     }
   }
 ]
@@ -180,6 +199,7 @@ Home Assistant принял service call, body отсутствует.
 | Status | Meaning |
 | --- | --- |
 | `400` | Неподдерживаемый domain/action или неверное значение. |
+| `403` | Нет доступа к указанному устройству. |
 | `502` | Home Assistant вернул ошибку или недоступен. |
 | `503` | Интеграция Home Assistant не настроена. |
 | `504` | Timeout запроса к Home Assistant. |
@@ -188,7 +208,7 @@ Home Assistant принял service call, body отсутствует.
 
 | HA type | Actions |
 | --- | --- |
-| `light` | `toggle`, `turnOn`, `turnOff`, `brightness` (`value` 0..255). |
+| `light` | `toggle`, `turnOn`, `turnOff`, `brightness` (`value` 0..255), `color` (`value` `#RRGGBB`). |
 | `switch` | `toggle`, `turnOn`, `turnOff`. |
 | `climate` | `setTemperature` (`value` number). |
 | `cover` | `open`, `close`, `stop`, `position` (`value` 0..100). |
@@ -310,7 +330,7 @@ Home Assistant принял service call, body отсутствует.
 [
   {
     "id": "f1d6b6a2-1d54-4e66-a02e-cfbde5604d6d",
-    "type": "DEVICE_STATE_CHANGED",
+    "type": "COMMAND_ACCEPTED",
     "title": "Device state changed",
     "message": "Action 'toggle' was sent to 'light.living_room_main'.",
     "entityId": "light.living_room_main",
@@ -454,15 +474,21 @@ Home Assistant принял service call, body отсутствует.
 
 WebSocket realtime-канал текущего пользователя. Для браузерного клиента подключение должно идти с той же cookie-based авторизацией, что и REST API.
 
+При `HomeAssistant:RealtimeEnabled=true` (по умолчанию) сервер подключается к HA через `/api/websocket`, подписывается на `state_changed` и получает `get_states`. Пока снимок актуален, каталог и валидация используют кеш. При разрыве сервер переключается на REST и повторяет подключение с паузой 1–60 секунд. Значение `false` отключает фоновое подключение. Прокси должен пропускать WebSocket для обоих маршрутов.
+
+`HA_CONNECTION` передаёт `payload: { connected: boolean }`. При восстановлении клиент обновляет каталог. Для обоих типов изменений состояния `payload` содержит `entityId` и `widget` в формате элемента каталога, либо `widget: null` при удалении. Обновляется только соответствующая сущность. Эти сообщения не записываются в журнал. Медленный браузер с переполненной очередью переподключается и синхронизируется заново.
+
 ### Message format
+
+В Docker Compose поток HA включается переменной `HOMEASSISTANT_REALTIME_ENABLED`. Для передачи списка разрешений через Compose задайте в `environment` сервиса `api` ключи `HomeAssistant__RestrictEntities=true`, `HomeAssistant__UserEntities__<userId>__0=light.kitchen` и следующие индексы для других устройств.
 
 ```json
 {
-  "type": "DEVICE_STATE_CHANGED",
+  "type": "COMMAND_ACCEPTED",
   "occurredAt": "2026-06-10T18:30:00Z",
   "payload": {
     "id": "f1d6b6a2-1d54-4e66-a02e-cfbde5604d6d",
-    "type": "DEVICE_STATE_CHANGED",
+    "type": "COMMAND_ACCEPTED",
     "title": "Device state changed",
     "message": "Action 'toggle' was sent to 'light.living_room_main'.",
     "entityId": "light.living_room_main",
@@ -481,8 +507,10 @@ WebSocket realtime-канал текущего пользователя. Для 
 
 | Type | When |
 | --- | --- |
-| `DEVICE_STATE_CHANGED` | Успешно выполнено действие устройства через `POST /api/SmartHome/actions` или `POST /api/SmartHome/widgets/{entityId}/command`. |
-| `SENSOR_VALUE_CHANGED` | Зарезервировано для будущих live-обновлений датчиков. |
+| `COMMAND_ACCEPTED` | HA принял команду пользователя. В журнале сохраняется подтверждение. |
+| `DEVICE_STATE_CHANGED` | HA сообщил об изменении устройства. |
+| `SENSOR_VALUE_CHANGED` | HA сообщил об изменении датчика. |
+| `HA_CONNECTION` | При открытии клиентского соединения и изменении доступности потока HA. |
 | `NEW_EVENT` | Создано общее событие журнала, например выполнение сценария или обновление автоматизации. |
 | `ROOM_UPDATED` | Сохранен layout через `PUT /api/SmartHome/layout`. |
 | `AUTOMATION_EXECUTED` | Зарезервировано для будущего runtime выполнения автоматизаций. |
@@ -603,6 +631,7 @@ export type HomeAssistantActionRequest = {
 };
 
 export type SmartHomeEventType =
+  | "COMMAND_ACCEPTED"
   | "DEVICE_STATE_CHANGED"
   | "SENSOR_VALUE_CHANGED"
   | "NEW_EVENT"
@@ -642,9 +671,9 @@ export type SmartHomeAutomation = {
 };
 
 export type SmartHomeRealtimeMessage = {
-  type: SmartHomeEventType;
+  type: SmartHomeEventType | "HA_CONNECTION";
   occurredAt: string;
-  payload: SmartHomeEvent;
+  payload: SmartHomeEvent | {connected: boolean} | {entityId: string; widget: HomeAssistantCatalogWidget | null};
 };
 ```
 

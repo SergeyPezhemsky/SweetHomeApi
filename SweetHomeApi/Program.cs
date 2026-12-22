@@ -37,6 +37,11 @@ builder.Services.RegisterRepositories();
 builder.Services.RegisterApplicationServices();
 builder.Services.AddSingleton<IHomeRealtimeBroadcaster, HomeRealtimeBroadcaster>();
 builder.Services.Configure<HomeAssistantOptions>(builder.Configuration.GetSection("HomeAssistant"));
+builder.Services.AddSingleton<IHomeAccess, HomeAccess>();
+builder.Services.AddSingleton<HomeStateCache>();
+builder.Services.AddSingleton<IHomeStateCache>(services => services.GetRequiredService<HomeStateCache>());
+builder.Services.AddHostedService<HomeAssistantWebSocketWorker>();
+builder.Services.AddScoped<SweetHomeApi.Controllers.SmartHome.HomeEventWriter>();
 builder.Services.AddHttpClient<IHomeAssistantClient, HomeAssistantClient>()
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
     {
@@ -77,15 +82,7 @@ builder.Services.AddCors(options =>
         policy =>
         {
             policy.SetIsOriginAllowed(origin =>
-                {
-                    if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri))
-                    {
-                        return false;
-                    }
-
-                    return uri.IsLoopback
-                        || uri.Host == "176.123.163.67";
-                })
+                    Uri.TryCreate(origin, UriKind.Absolute, out var uri) && IsTrustedFrontend(uri))
                 .AllowAnyHeader()
                 .AllowAnyMethod()
                 .AllowCredentials();
@@ -150,7 +147,7 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger
 
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseWebSockets();
+app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(25) });
 
 app.MapControllers();
 app.MapGet("/ws/home", async (
@@ -162,6 +159,16 @@ app.MapGet("/ws/home", async (
     if (!context.WebSockets.IsWebSocketRequest)
     {
         context.Response.StatusCode = StatusCodes.Status400BadRequest;
+        return;
+    }
+
+    // Browser WebSocket upgrades do not enforce the HTTP CORS policy.
+    var origin = context.Request.Headers.Origin.ToString();
+    if (origin.Length > 0 && (!Uri.TryCreate(origin, UriKind.Absolute, out var uri) ||
+        uri.Scheme is not ("http" or "https") ||
+        (!IsTrustedFrontend(uri) && !string.Equals(uri.Authority, context.Request.Host.Value, StringComparison.OrdinalIgnoreCase))))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
         return;
     }
 
@@ -206,6 +213,8 @@ using (var scope = app.Services.CreateScope())
 
 
 app.Run();
+
+static bool IsTrustedFrontend(Uri origin) => origin.IsLoopback || origin.Host == "176.123.163.67";
 
 static void ApplySmartHomeSchemaGuard(SweetHomeDbContext context)
 {
