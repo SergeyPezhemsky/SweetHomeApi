@@ -1,5 +1,5 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Persistance;
 using SweetHomeApi.Controllers.Trips;
 
@@ -12,7 +12,7 @@ public class TripTests
         ["kremlin", "kaban"], [Hotel, new("park", "Парк", "sight", "", 2)]);
 
     [Fact]
-    public void SavesGuideIdsAndCustomPlacesInOriginalOrderForAuthenticatedUser()
+    public void SavesPlacesAndLegacyIdsInOriginalOrderForAuthenticatedUser()
     {
         Assert.True(City.IsValidFor("kazan"));
         var entity = City.ToTrip("alice");
@@ -22,6 +22,56 @@ public class TripTests
         Assert.Equal(City.Saved, dto.Saved);
         Assert.Equal(City.Notes, dto.Notes);
         Assert.True((City with { Country = "", Notes = "", Saved = [], Places = [] }).IsValidFor("kazan"));
+    }
+
+    [Fact]
+    public void ReadsLegacyPlaceJsonWithoutInferringOpinionsOrDates()
+    {
+        var entity = City.ToTrip("alice");
+        entity.PlacesJson = """
+            [{"Id":"stay","Name":"Отель","Kind":"hotel","Note":"У метро","Day":0}]
+            """;
+        var dto = TripDto.FromTrip(entity);
+        Assert.Equal(Hotel, Assert.Single(dto.Places));
+        Assert.Null(dto.StartDate);
+        Assert.Null(dto.EndDate);
+        Assert.True(dto.IsValidFor(dto.Id));
+    }
+
+    [Fact]
+    public void RoundTripsPersonalDiaryIncludingNegativeAndUndecidedOpinions()
+    {
+        var trip = City with
+        {
+            StartDate = new DateOnly(2026, 12, 31),
+            EndDate = new DateOnly(2027, 1, 2),
+            Saved = [],
+            Places =
+            [
+                Hotel with { Rating = 1, WouldReturn = false, Address = "ул. Баумана, 1" },
+                new("walk", "Прогулка", "other", "Вид на реку", 2, 5, true),
+                new("museum", "Музей", "sight", "", 3)
+            ]
+        };
+        var json = JsonSerializer.Serialize(trip, JsonSerializerOptions.Web);
+        Assert.Contains("\"startDate\":\"2026-12-31\"", json);
+        var request = JsonSerializer.Deserialize<TripDto>(json, JsonSerializerOptions.Web)!;
+        Assert.True(request.IsValidFor(trip.Id));
+        var result = TripDto.FromTrip(request.ToTrip("alice"));
+        Assert.Equal(trip.StartDate, result.StartDate);
+        Assert.Equal(trip.EndDate, result.EndDate);
+        Assert.Equal(trip.Places, result.Places);
+    }
+
+    [Fact]
+    public void EndDateRequiresStartDateAndCannotPrecedeIt()
+    {
+        var day = new DateOnly(2026, 12, 22);
+        var started = City with { StartDate = day };
+        Assert.True(started.IsValidFor(City.Id));
+        Assert.True((started with { EndDate = day }).IsValidFor(City.Id));
+        Assert.False((started with { EndDate = day.AddDays(-1) }).IsValidFor(City.Id));
+        Assert.False((City with { EndDate = day }).IsValidFor(City.Id));
     }
 
     [Fact]
@@ -39,7 +89,11 @@ public class TripTests
             City with { Places = [null!] },
             City with { Places = [Hotel with { Day = 366 }] },
             City with { Places = [Hotel with { Note = "a\0b" }] },
-            City with { Places = [Hotel with { Kind = "other" }] },
+            City with { Places = [Hotel with { Kind = "unknown" }] },
+            City with { Places = [Hotel with { Rating = 0 }] },
+            City with { Places = [Hotel with { Rating = 6 }] },
+            City with { Places = [Hotel with { Address = new string('я', 301) }] },
+            City with { Places = [Hotel with { Address = "a\0b" }] },
             City with { Places = [Hotel with { Name = "  " }] }
         })
             Assert.False(invalid.IsValidFor(invalid.Id));

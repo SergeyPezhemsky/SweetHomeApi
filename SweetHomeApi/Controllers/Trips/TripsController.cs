@@ -36,7 +36,7 @@ public sealed class TripsController(SweetHomeDbContext db, UserManager<Applicati
         else db.Trips.Update(trip);
 
         // EF tracks the submitted version for the WHERE clause. A fresh, JS-safe token
-        // also invalidates stale clients after deleting and recreating a guide city.
+        // also invalidates stale clients after deleting and recreating a trip.
         trip.Version = Random.Shared.NextInt64(1, 1L << 53);
         try
         {
