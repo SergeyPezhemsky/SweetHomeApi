@@ -6,6 +6,7 @@ using Application.Modules.Health;
 using Application.Modules.Movies;
 using Application.Modules.Products;
 using Application.Modules.SmartHome;
+using Application.Modules.Trips;
 using Application.Modules.Wardrobe;
 using Application.Modules.Widgets;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
@@ -75,6 +76,19 @@ public class SweetHomeDbContext(DbContextOptions<SweetHomeDbContext> options)
             entity.Property(item => item.Kind).HasMaxLength(7);
             entity.Property(item => item.Notes).HasMaxLength(4000);
             entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Trip>(entity =>
+        {
+            entity.HasKey(trip => new { trip.UserId, trip.Id });
+            entity.Property(trip => trip.Id).HasMaxLength(96);
+            entity.Property(trip => trip.Version).IsConcurrencyToken();
+            entity.Property(trip => trip.Name).HasMaxLength(120);
+            entity.Property(trip => trip.Country).HasMaxLength(120);
+            entity.Property(trip => trip.Notes).HasMaxLength(4000);
+            entity.Property(trip => trip.PlacesJson).HasColumnType("jsonb");
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(trip => trip.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -376,6 +390,7 @@ public class SweetHomeDbContext(DbContextOptions<SweetHomeDbContext> options)
     public DbSet<Book> Books { get; set; }
     public DbSet<Coin> Coins { get; set; }
     public DbSet<Product> Products { get; set; }
+    public DbSet<Trip> Trips { get; set; }
     public DbSet<RecipeIngredient> RecipeIngredients { get; set; }
     public DbSet<HealthEntry> HealthEntries { get; set; }
     public DbSet<Movie> Movies { get; set; }
