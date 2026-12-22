@@ -52,7 +52,7 @@ public class SmartHomeController(
                 details = ex.Message
             });
         }
-        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
             return StatusCode(StatusCodes.Status504GatewayTimeout, new
             {
@@ -357,7 +357,7 @@ public class SmartHomeController(
                 details = ex.Message
             });
         }
-        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
             return StatusCode(StatusCodes.Status504GatewayTimeout, new
             {
@@ -479,7 +479,7 @@ public class SmartHomeController(
                 details = ex.Message
             });
         }
-        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
             return StatusCode(StatusCodes.Status504GatewayTimeout, new
             {

@@ -4,12 +4,14 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Application.Modules.HomeAssistant;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace SweetHomeApi.Infrastructure.HomeAssistant;
 
 public class HomeAssistantClient : IHomeAssistantClient
 {
+    private static readonly TimeSpan ReadAttemptTimeout = TimeSpan.FromSeconds(8);
     private static readonly JsonSerializerOptions JsonSerializerOptions = new()
     {
         PropertyNameCaseInsensitive = true
@@ -17,11 +19,13 @@ public class HomeAssistantClient : IHomeAssistantClient
 
     private readonly HttpClient _httpClient;
     private readonly HomeAssistantOptions _options;
+    private readonly ILogger<HomeAssistantClient> _logger;
 
-    public HomeAssistantClient(HttpClient httpClient, IOptions<HomeAssistantOptions> options)
+    public HomeAssistantClient(HttpClient httpClient, IOptions<HomeAssistantOptions> options, ILogger<HomeAssistantClient> logger)
     {
         _httpClient = httpClient;
         _options = options.Value;
+        _logger = logger;
 
         if (!string.IsNullOrWhiteSpace(_options.BaseUrl))
         {
@@ -35,8 +39,7 @@ public class HomeAssistantClient : IHomeAssistantClient
     {
         EnsureConfigured();
 
-        using var request = CreateRequest(HttpMethod.Get, "api/states");
-        using var response = await _httpClient.SendAsync(request, cancellationToken);
+        using var response = await GetAsync("api/states", cancellationToken);
 
         if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
         {
@@ -61,8 +64,7 @@ public class HomeAssistantClient : IHomeAssistantClient
     {
         EnsureConfigured();
 
-        using var request = CreateRequest(HttpMethod.Get, $"api/states/{Uri.EscapeDataString(entityId)}");
-        using var response = await _httpClient.SendAsync(request, cancellationToken);
+        using var response = await GetAsync($"api/states/{Uri.EscapeDataString(entityId)}", cancellationToken);
 
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
@@ -85,6 +87,44 @@ public class HomeAssistantClient : IHomeAssistantClient
         return string.IsNullOrWhiteSpace(state?.EntityId)
             ? null
             : MapToEntityState(state);
+    }
+
+    // Retry reads only. Replaying a service call such as toggle could undo the action.
+    private async Task<HttpResponseMessage> GetAsync(string path, CancellationToken cancellationToken)
+    {
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(_httpClient.Timeout);
+        try
+        {
+            var response = await SendReadAttemptAsync(path, budget.Token);
+            if (response.StatusCode is not (HttpStatusCode.RequestTimeout or HttpStatusCode.BadGateway or
+                HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout))
+                return response;
+
+            _logger.LogWarning("Retrying Home Assistant read after HTTP {StatusCode}", (int)response.StatusCode);
+            response.Dispose();
+        }
+        catch (OperationCanceledException) when (!budget.IsCancellationRequested)
+        {
+            _logger.LogWarning("Retrying Home Assistant read after timeout");
+        }
+        catch (HttpRequestException ex) when (!budget.IsCancellationRequested &&
+            ex.HttpRequestError is HttpRequestError.ConnectionError or HttpRequestError.NameResolutionError
+                or HttpRequestError.ResponseEnded)
+        {
+            _logger.LogWarning("Retrying Home Assistant read after {Error}", ex.HttpRequestError);
+        }
+
+        return await SendReadAttemptAsync(path, budget.Token);
+    }
+
+    private async Task<HttpResponseMessage> SendReadAttemptAsync(string path, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(ReadAttemptTimeout);
+        using var request = CreateRequest(HttpMethod.Get, path);
+        return await _httpClient.SendAsync(request, timeout.Token);
     }
 
     public async Task CallServiceAsync(

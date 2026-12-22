@@ -41,18 +41,22 @@ public class HomeAssistantService(IHomeAssistantClient homeAssistantClient) : IH
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        var entityChecks = distinctEntityIds.Select(async entityId =>
-        {
-            var state = await homeAssistantClient.GetStateAsync(entityId, cancellationToken);
-            return state is null || MapToCatalogWidget(state) is null
-                ? entityId
-                : null;
-        });
+        if (distinctEntityIds.Count == 0)
+            return [];
 
-        return (await Task.WhenAll(entityChecks))
-            .Where(entityId => entityId is not null)
-            .Select(entityId => entityId!)
-            .ToList();
+        if (distinctEntityIds.Count == 1)
+        {
+            var entityId = distinctEntityIds[0];
+            var state = await homeAssistantClient.GetStateAsync(entityId, cancellationToken);
+            return state is null || !SupportedDomains.Contains(GetDomain(state.EntityId)) ? [entityId] : [];
+        }
+
+        var states = await homeAssistantClient.GetStatesAsync(cancellationToken);
+        var supportedIds = states
+            .Select(state => state.EntityId)
+            .Where(id => SupportedDomains.Contains(GetDomain(id)))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return distinctEntityIds.Where(id => !supportedIds.Contains(id)).ToList();
     }
 
     public Task ExecuteActionAsync(HomeAssistantActionRequest request, CancellationToken cancellationToken)

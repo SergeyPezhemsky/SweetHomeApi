@@ -37,7 +37,11 @@ builder.Services.RegisterRepositories();
 builder.Services.RegisterApplicationServices();
 builder.Services.AddSingleton<IHomeRealtimeBroadcaster, HomeRealtimeBroadcaster>();
 builder.Services.Configure<HomeAssistantOptions>(builder.Configuration.GetSection("HomeAssistant"));
-builder.Services.AddHttpClient<IHomeAssistantClient, HomeAssistantClient>();
+builder.Services.AddHttpClient<IHomeAssistantClient, HomeAssistantClient>()
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+    {
+        AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate
+    });
 builder.Services.Configure<FlatlayOptions>(builder.Configuration.GetSection("Flatlay"));
 builder.Services.AddHttpClient<IFlatlayClient, FlatlayClient>(client => client.Timeout = Timeout.InfiniteTimeSpan);
 builder.Services.AddSingleton<WardrobeImageQueue>();
