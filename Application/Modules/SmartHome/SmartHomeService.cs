@@ -31,31 +31,6 @@ public class SmartHomeService(ISmartHomeRepository smartHomeRepository) : ISmart
         return smartHomeRepository.ReplaceLayoutAsync(layout, userId, cancellationToken);
     }
 
-    public Task<IReadOnlyList<SmartHomeScenario>> GetScenariosAsync(string userId, CancellationToken cancellationToken)
-    {
-        return smartHomeRepository.GetScenariosAsync(userId, cancellationToken);
-    }
-
-    public Task<SmartHomeScenario?> GetScenarioAsync(string scenarioId, string userId, CancellationToken cancellationToken)
-    {
-        return smartHomeRepository.GetScenarioAsync(scenarioId, userId, cancellationToken);
-    }
-
-    public async Task<SmartHomeScenario> CreateScenarioAsync(
-        SmartHomeScenario scenario,
-        string userId,
-        CancellationToken cancellationToken)
-    {
-        var now = DateTime.UtcNow;
-        scenario.Id = string.IsNullOrWhiteSpace(scenario.Id) ? Guid.NewGuid().ToString() : scenario.Id;
-        scenario.UserId = userId;
-        scenario.CreatedAt = now;
-        scenario.UpdatedAt = now;
-
-        await smartHomeRepository.AddScenarioAsync(scenario, cancellationToken);
-        return scenario;
-    }
-
     public Task<IReadOnlyList<SmartHomeAutomation>> GetAutomationsAsync(string userId, CancellationToken cancellationToken)
     {
         return smartHomeRepository.GetAutomationsAsync(userId, cancellationToken);

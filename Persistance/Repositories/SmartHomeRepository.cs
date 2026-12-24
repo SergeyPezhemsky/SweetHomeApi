@@ -78,6 +78,22 @@ public class SmartHomeRepository(SweetHomeDbContext context) : ISmartHomeReposit
         await context.SaveChangesAsync(cancellationToken);
     }
 
+    public Task SaveScenarioAsync(SmartHomeScenario scenario, CancellationToken cancellationToken)
+    {
+        scenario.UpdatedAt = DateTime.UtcNow;
+        return context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<bool> DeleteScenarioAsync(string scenarioId, string userId, CancellationToken cancellationToken) =>
+        await context.SmartHomeScenarios.Where(s => s.UserId == userId && s.Id == scenarioId)
+            .ExecuteDeleteAsync(cancellationToken) != 0;
+
+    public async Task<IReadOnlyList<ScenarioRun>> GetScenarioRunsAsync(string userId, string? scenarioId, CancellationToken token) =>
+        await context.SmartHomeScenarioRuns.AsNoTracking()
+            .Where(run => run.UserId == userId && (scenarioId == null || run.ScenarioId == scenarioId))
+            .OrderByDescending(run => run.Status == "running").ThenByDescending(run => run.StartedAt)
+            .Take(50).ToListAsync(token);
+
     public async Task<IReadOnlyList<SmartHomeAutomation>> GetAutomationsAsync(
         string userId,
         CancellationToken cancellationToken)

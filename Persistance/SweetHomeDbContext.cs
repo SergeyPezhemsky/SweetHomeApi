@@ -355,6 +355,13 @@ public class SweetHomeDbContext(DbContextOptions<SweetHomeDbContext> options)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
+        builder.Entity<ScenarioRun>(entity =>
+        {
+            entity.HasIndex(run => new { run.UserId, run.StartedAt });
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(run => run.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         builder.Entity<SmartHomeAutomation>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -398,6 +405,7 @@ public class SweetHomeDbContext(DbContextOptions<SweetHomeDbContext> options)
     public DbSet<SmartHomeRoom> SmartHomeRooms { get; set; }
     public DbSet<SmartHomeWidget> SmartHomeWidgets { get; set; }
     public DbSet<SmartHomeScenario> SmartHomeScenarios { get; set; }
+    public DbSet<ScenarioRun> SmartHomeScenarioRuns { get; set; }
     public DbSet<SmartHomeAutomation> SmartHomeAutomations { get; set; }
     public DbSet<SmartHomeEvent> SmartHomeEvents { get; set; }
     public DbSet<WardrobeItem> WardrobeItems { get; set; }

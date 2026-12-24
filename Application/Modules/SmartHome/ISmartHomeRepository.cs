@@ -12,6 +12,12 @@ public interface ISmartHomeRepository
 
     Task AddScenarioAsync(SmartHomeScenario scenario, CancellationToken cancellationToken);
 
+    Task SaveScenarioAsync(SmartHomeScenario scenario, CancellationToken cancellationToken);
+
+    Task<bool> DeleteScenarioAsync(string scenarioId, string userId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ScenarioRun>> GetScenarioRunsAsync(string userId, string? scenarioId, CancellationToken token);
+
     Task<IReadOnlyList<SmartHomeAutomation>> GetAutomationsAsync(string userId, CancellationToken cancellationToken);
 
     Task<SmartHomeAutomation?> GetAutomationAsync(string automationId, string userId, CancellationToken cancellationToken);

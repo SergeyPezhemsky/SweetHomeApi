@@ -56,7 +56,7 @@ public class DeviceCommandTests
         Assert.Equal([255, 128, 32], Assert.IsType<int[]>(client.Calls[1].Data["rgb_color"]));
     }
 
-    private sealed class Devices : IHomeAssistantClient
+    internal sealed class Devices : IHomeAssistantClient
     {
         public readonly List<(string Service, IReadOnlyDictionary<string, object?> Data)> Calls = [];
         private static HomeAssistantEntityState State(string id, string attributes) => new()

@@ -20,6 +20,7 @@ using SweetHomeApi.Infrastructure.Flatlay;
 using SweetHomeApi.Infrastructure.HomeAssistant;
 using SweetHomeApi.Infrastructure.Monitoring;
 using SweetHomeApi.Infrastructure.Realtime;
+using SweetHomeApi.Infrastructure.Scenarios;
 using SweetHomeApi.Registration;
 
 var importDataProtectionKeys = args is ["--import-data-protection-keys"];
@@ -41,6 +42,8 @@ builder.Services.AddSingleton<IHomeAccess, HomeAccess>();
 builder.Services.AddSingleton<HomeStateCache>();
 builder.Services.AddSingleton<IHomeStateCache>(services => services.GetRequiredService<HomeStateCache>());
 builder.Services.AddHostedService<HomeAssistantWebSocketWorker>();
+builder.Services.AddSingleton<ScenarioRunner>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<ScenarioRunner>());
 builder.Services.AddScoped<SweetHomeApi.Controllers.SmartHome.HomeEventWriter>();
 builder.Services.AddHttpClient<IHomeAssistantClient, HomeAssistantClient>()
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
@@ -219,21 +222,6 @@ static bool IsTrustedFrontend(Uri origin) => origin.IsLoopback || origin.Host ==
 static void ApplySmartHomeSchemaGuard(SweetHomeDbContext context)
 {
     context.Database.ExecuteSqlRaw("""
-        CREATE TABLE IF NOT EXISTS "SmartHomeScenarios" (
-            "Id" text NOT NULL,
-            "Name" text NOT NULL,
-            "Icon" text NOT NULL,
-            "ActionsJson" text NOT NULL,
-            "CreatedAt" timestamp with time zone NOT NULL,
-            "UpdatedAt" timestamp with time zone NOT NULL,
-            "UserId" text NOT NULL,
-            CONSTRAINT "PK_SmartHomeScenarios" PRIMARY KEY ("Id"),
-            CONSTRAINT "FK_SmartHomeScenarios_AspNetUsers_UserId" FOREIGN KEY ("UserId") REFERENCES "AspNetUsers" ("Id") ON DELETE CASCADE
-        );
-
-        CREATE INDEX IF NOT EXISTS "IX_SmartHomeScenarios_UserId"
-            ON "SmartHomeScenarios" ("UserId");
-
         CREATE TABLE IF NOT EXISTS "SmartHomeAutomations" (
             "Id" text NOT NULL,
             "Name" text NOT NULL,

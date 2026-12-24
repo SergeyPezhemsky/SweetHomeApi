@@ -10,6 +10,8 @@ public class SmartHomeScenario
 
     public required string Icon { get; set; }
 
+    public bool Pinned { get; set; }
+
     public required string ActionsJson { get; set; }
 
     public required DateTime CreatedAt { get; set; }

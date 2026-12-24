@@ -6,6 +6,12 @@ public class HomeAssistantService(IHomeAssistantClient client, IHomeAccess acces
     private async Task<IReadOnlyList<HomeAssistantEntityState>> StatesAsync(CancellationToken token) =>
         cache?.Snapshot() ?? await client.GetStatesAsync(token);
 
+    public async Task<string?> ReadStateAsync(string userId, string entityId, CancellationToken token)
+    {
+        if (!access.Allows(userId, entityId)) throw new HomeAccessDeniedException();
+        return (await ResolveAsync([entityId], token)).GetValueOrDefault(entityId)?.State;
+    }
+
     public async Task<IReadOnlyList<HomeAssistantCatalogWidget>> GetWidgetCatalogAsync(string userId, CancellationToken cancellationToken)
     {
         var states = await StatesAsync(cancellationToken);

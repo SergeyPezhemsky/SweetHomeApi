@@ -8,7 +8,7 @@ namespace SweetHomeApi.Tests.HomeAssistant;
 
 public class LayoutTransactionTests
 {
-    private sealed class PostgresFactAttribute : FactAttribute
+    internal sealed class PostgresFactAttribute : FactAttribute
     {
         public PostgresFactAttribute()
         {

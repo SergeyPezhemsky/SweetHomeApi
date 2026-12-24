@@ -31,6 +31,10 @@ public class HomeRouteTests
             "POST api/SmartHome/actions", "POST api/SmartHome/widgets/{entityId}/command",
             "GET api/SmartHome/events", "GET api/SmartHome/scenarios", "POST api/SmartHome/scenarios",
             "POST api/SmartHome/scenarios/{scenarioId}/execute", "GET api/SmartHome/automations",
+            "GET api/SmartHome/scenarios/{scenarioId}", "PUT api/SmartHome/scenarios/{scenarioId}",
+            "DELETE api/SmartHome/scenarios/{scenarioId}", "POST api/SmartHome/scenarios/validate",
+            "POST api/SmartHome/scenarios/test", "POST api/SmartHome/scenarios/{scenarioId}/runs",
+            "GET api/SmartHome/scenario-runs", "POST api/SmartHome/scenario-runs/{runId}/stop",
             "POST api/SmartHome/automations", "PUT api/SmartHome/automations/{automationId}"
         ];
         Assert.Equal(expected.Order(), routes.Order());

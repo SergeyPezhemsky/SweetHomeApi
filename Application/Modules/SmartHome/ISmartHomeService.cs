@@ -6,12 +6,6 @@ public interface ISmartHomeService
 
     Task ReplaceLayoutAsync(SmartHomeLayout layout, string userId, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<SmartHomeScenario>> GetScenariosAsync(string userId, CancellationToken cancellationToken);
-
-    Task<SmartHomeScenario?> GetScenarioAsync(string scenarioId, string userId, CancellationToken cancellationToken);
-
-    Task<SmartHomeScenario> CreateScenarioAsync(SmartHomeScenario scenario, string userId, CancellationToken cancellationToken);
-
     Task<IReadOnlyList<SmartHomeAutomation>> GetAutomationsAsync(string userId, CancellationToken cancellationToken);
 
     Task<SmartHomeAutomation?> GetAutomationAsync(string automationId, string userId, CancellationToken cancellationToken);

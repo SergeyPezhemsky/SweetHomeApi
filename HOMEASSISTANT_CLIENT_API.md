@@ -345,6 +345,44 @@ Home Assistant принял service call, body отсутствует.
 ]
 ```
 
+## Конструктор сценариев
+
+Маршруты ниже используют префикс `/api/SmartHome`. Все определения и запуски привязаны к текущему пользователю. Для чужого идентификатора API возвращает 404.
+
+| Метод и путь | Результат |
+|---|---|
+| GET /scenarios/{id} | Сценарий для редактирования |
+| PUT /scenarios/{id} | Изменение имени, иконки, флага pinned и списка actions |
+| DELETE /scenarios/{id} | Удаление определения с сохранением истории. Во время работы возвращает 409 |
+| POST /scenarios/validate | Проверка черновика без отправки команд, 204 |
+| POST /scenarios/test | Реальный запуск черновика без сохранения, 202 и объект запуска с scenarioId = null |
+| POST /scenarios/{id}/runs | Запуск сохранённой версии в фоне, 202 и объект запуска |
+| GET /scenario-runs?scenarioId={id} | До 50 запусков, активные первыми. Без фильтра включает тесты и удалённые сценарии |
+| POST /scenario-runs/{runId}/stop | Запрос остановки, 202. Уже отправленные команды не отменяются |
+
+Пример тела создания, редактирования и проверки
+
+```json
+{
+  "name": "Вечер", "icon": "movie", "pinned": true,
+  "actions": [
+    {"entityId":"light.hall","action":"turnOff"},
+    {"kind":"delay","seconds":3},
+    {"kind":"wait","entityId":"light.hall","state":"off","seconds":30},
+    {"kind":"if","entityId":"binary_sensor.motion","state":"on",
+     "steps":[{"entityId":"scene.movie","action":"activate"}],
+     "otherwise":[{"kind":"parallel","steps":[
+       {"entityId":"cover.hall","action":"close"},
+       {"entityId":"script.evening","action":"run"}
+     ]}]}
+  ]
+}
+```
+
+Для старой команды без kind используется command. Лимиты составляют 64 шага суммарно, 4 уровня, 2–8 шагов в параллельной группе, 1–3600 секунд на паузу или ожидание. Условия сравнивают строку состояния точно. На старте проверяются все ветви. Ошибка останавливает последовательность после завершения уже запущенных параллельных ветвей. Повторный запуск активного сценария возвращает 409.
+
+В /ws/home сообщения SCENARIO_STARTED, SCENARIO_PROGRESS и SCENARIO_FINISHED передают запуск в payload с полями id, scenarioId, name, status, startedAt, finishedAt, error, steps. Статусы запуска — running, completed, failed, cancelled, interrupted. Для отдельной команды accepted означает принятие HA. Событие SCENARIOS_CHANGED обновляет библиотеку. При перезапуске единственного экземпляра API незавершённые запуски помечаются interrupted и не повторяются.
+
 ## GET /api/SmartHome/scenarios
 
 Возвращает пользовательские сценарии.
@@ -372,7 +410,7 @@ Home Assistant принял service call, body отсутствует.
 
 ## POST /api/SmartHome/scenarios
 
-Создает сценарий. `id` можно не передавать, тогда backend сгенерирует UUID. `actions` должен быть валидным JSON-массивом Home Assistant actions.
+Создает сценарий. Если пропустить `id`, сервер сгенерирует UUID. Массив `actions` содержит шаги конструктора, включая хотя бы одну команду устройства, сцены или скрипта.
 
 ### Request body
 
@@ -396,7 +434,7 @@ Home Assistant принял service call, body отсутствует.
 
 ## POST /api/SmartHome/scenarios/{scenarioId}/execute
 
-Последовательно выполняет `actions` сохраненного сценария через Home Assistant action API.
+Запускает сохранённый сценарий и ждёт завершения. Для длительных сценариев используйте фоновый запуск через `POST /scenarios/{id}/runs`.
 
 ### Response 204
 
@@ -649,11 +687,34 @@ export type SmartHomeEvent = {
   createdAt: string;
 };
 
+export type ScenarioStep =
+  | (HomeAssistantActionRequest & {kind?: "command"})
+  | {kind: "delay"; seconds: number}
+  | {kind: "wait"; entityId: string; state: string; seconds: number}
+  | {kind: "if"; entityId: string; state: string; steps: ScenarioStep[]; otherwise?: ScenarioStep[]}
+  | {kind: "parallel"; steps: ScenarioStep[]};
+
+export type ScenarioRun = {
+  id: string;
+  scenarioId: string | null;
+  name: string;
+  status: "running" | "completed" | "failed" | "cancelled" | "interrupted";
+  startedAt: string;
+  finishedAt: string | null;
+  error: string | null;
+  steps: Array<{
+    path: string; kind: string; label: string; status: string;
+    startedAt: string; finishedAt: string | null; error: string | null;
+    action: string | null; value: unknown; condition: boolean | null;
+  }>;
+};
+
 export type SmartHomeScenario = {
   id?: string;
   name: string;
   icon?: string | null;
-  actions?: HomeAssistantActionRequest[];
+  pinned?: boolean;
+  actions: ScenarioStep[];
   createdAt?: string;
   updatedAt?: string;
 };
@@ -671,9 +732,11 @@ export type SmartHomeAutomation = {
 };
 
 export type SmartHomeRealtimeMessage = {
-  type: SmartHomeEventType | "HA_CONNECTION";
+  type: SmartHomeEventType | "HA_CONNECTION" | "SCENARIOS_CHANGED"
+    | "SCENARIO_STARTED" | "SCENARIO_PROGRESS" | "SCENARIO_FINISHED";
   occurredAt: string;
-  payload: SmartHomeEvent | {connected: boolean} | {entityId: string; widget: HomeAssistantCatalogWidget | null};
+  payload: SmartHomeEvent | ScenarioRun | {scenarioId: string} | {connected: boolean}
+    | {entityId: string; widget: HomeAssistantCatalogWidget | null};
 };
 ```
 
